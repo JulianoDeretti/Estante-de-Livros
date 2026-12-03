@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Biblioteca da Fofura</title>
+    <meta name="description" content="Um cantinho para guardar todas as histórias que já fizeram parte da sua vida.">
+    <meta name="robots" content="noindex, nofollow">
+
+    <!-- PWA: "Adicionar à tela inicial" no celular e "Instalar" no computador -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#fff7f9" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#1f1418" media="(prefers-color-scheme: dark)">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Fofura">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
+    <link rel="alternate icon" href="/favicon.ico">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        // Aplica o tema antes de desenhar a página (evita "piscar" claro→escuro)
+        (function () {
+            try {
+                var t = localStorage.getItem('fofura-tema') || 'auto';
+                var escuro = t === 'escuro' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+                document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro';
+            } catch (e) { document.documentElement.dataset.tema = 'claro'; }
+        })();
+    </script>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+<div class="app">
+
+    <!-- ═══════════ NAVEGAÇÃO (lateral no computador, barra inferior no celular) ═══════════ -->
+    <nav class="nav" aria-label="Seções">
+        <div class="nav-marca">
+            <img src="/icons/favicon.svg" alt="" width="40" height="40">
+            <div>
+                <strong>Biblioteca</strong>
+                <span>da Fofura</span>
+            </div>
+        </div>
+
+        <a class="nav-item" href="#inicio" data-secao="inicio">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></svg>
+            <span>Início</span>
+        </a>
+        <a class="nav-item" href="#estante" data-secao="estante">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3v16H5zM10 4h3v16h-3zM15.2 5.1l2.9-.8 3.6 15.4-2.9.7z"/></svg>
+            <span>Estante</span>
+        </a>
+
+        <button class="nav-adicionar" type="button" data-acao="adicionar" aria-label="Adicionar livro">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <span>Adicionar livro</span>
+        </button>
+
+        <a class="nav-item" href="#autores" data-secao="autores">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/><path d="M14 6l3 3"/></svg>
+            <span>Autores</span>
+        </a>
+        <a class="nav-item" href="#estatisticas" data-secao="estatisticas">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>
+            <span>Estatísticas</span>
+        </a>
+        <a class="nav-item so-desktop" href="#ajustes" data-secao="ajustes">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2 1.2M17.8 15.3l2 1.2M4.2 16.5l2-1.2M17.8 8.7l2-1.2"/></svg>
+            <span>Ajustes</span>
+        </a>
+
+        <div class="nav-meta so-desktop" id="nav-meta"></div>
+    </nav>
+
+    <div class="principal">
+
+        <!-- ═══════════ BARRA SUPERIOR ═══════════ -->
+        <header class="topo">
+            <div class="topo-titulo">
+                <img src="/icons/favicon.svg" alt="" width="30" height="30" class="so-celular">
+                <h1 id="titulo-pagina">Início</h1>
+            </div>
+            <div class="topo-acoes">
+                <label class="busca-topo" for="busca-global">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+                    <input type="search" id="busca-global" placeholder="Buscar livro, autor, gênero…" autocomplete="off" enterkeyhint="search">
+                    <kbd class="so-desktop">/</kbd>
+                </label>
+                <button class="botao-icone so-celular" type="button" data-acao="abrir-busca" aria-label="Buscar">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+                </button>
+                <a class="botao-icone so-celular" href="#ajustes" aria-label="Ajustes">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2 1.2M17.8 15.3l2 1.2M4.2 16.5l2-1.2M17.8 8.7l2-1.2"/></svg>
+                </a>
+            </div>
+        </header>
+
+        <div id="aviso-offline" class="aviso-offline oculto" role="status">☁️ Sem internet — as mudanças voltam a ser salvas quando a conexão voltar.</div>
+
+        <main id="conteudo" tabindex="-1">
+            <section id="secao-inicio" class="secao" aria-labelledby="titulo-pagina"></section>
+            <section id="secao-estante" class="secao oculta"></section>
+            <section id="secao-autores" class="secao oculta"></section>
+            <section id="secao-estatisticas" class="secao oculta"></section>
+            <section id="secao-ajustes" class="secao oculta"></section>
+        </main>
+    </div>
+</div>
+
+<!-- ═══════════ MODAL: ADICIONAR / EDITAR ═══════════ -->
+<div id="modal-form" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-form">
+    <div class="modal-caixa modal-grande">
+        <header class="modal-cabeca">
+            <h2 id="titulo-modal-form">Adicionar livro</h2>
+            <button class="botao-icone" type="button" data-fechar aria-label="Fechar">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+        </header>
+
+        <form id="form-livro" novalidate>
+            <div class="modal-corpo">
+
+                <div class="busca-online" id="bloco-busca-online">
+                    <label for="campo-busca-online">✨ Preencher automaticamente</label>
+                    <div class="busca-online-linha">
+                        <input type="search" id="campo-busca-online" placeholder="Digite o título, autor ou ISBN" autocomplete="off" enterkeyhint="search">
+                        <button type="button" class="botao primario" id="btn-busca-online">Buscar</button>
+                        <button type="button" class="botao-icone contorno oculto" id="btn-scanner" aria-label="Ler código de barras">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>
+                        </button>
+                    </div>
+                    <div id="resultados-online" class="resultados-online" aria-live="polite"></div>
+                </div>
+
+                <div class="form-topo">
+                    <div class="form-capa">
+                        <div class="form-capa-preview" id="preview-capa"></div>
+                        <div class="form-capa-botoes">
+                            <label class="botao secundario pequeno" for="campo-capa-arquivo">📸 Foto</label>
+                            <input type="file" id="campo-capa-arquivo" accept="image/*" class="visualmente-oculto">
+                            <button type="button" class="botao secundario pequeno" id="btn-capa-link">🔗 Link</button>
+                            <button type="button" class="botao fantasma pequeno oculto" id="btn-capa-remover">Remover</button>
+                        </div>
+                    </div>
+
+                    <div class="form-principal">
+                        <div class="campo">
+                            <label for="campo-titulo">Título <span class="obrigatorio">*</span></label>
+                            <input type="text" id="campo-titulo" required maxlength="250" autocomplete="off">
+                        </div>
+                        <div class="campo">
+                            <label for="campo-autor">Autor(a) <span class="obrigatorio">*</span></label>
+                            <input type="text" id="campo-autor" required maxlength="150" list="sugestoes-autores" autocomplete="off">
+                            <datalist id="sugestoes-autores"></datalist>
+                        </div>
+                        <div class="campo oculto" id="bloco-capa-url">
+                            <label for="campo-capa">Link da imagem da capa</label>
+                            <input type="url" id="campo-capa" placeholder="https://…" inputmode="url">
+                        </div>
+                    </div>
+                </div>
+
+                <fieldset class="campo">
+                    <legend>Status</legend>
+                    <div class="segmentado" id="campo-status">
+                        <label><input type="radio" name="status" value="quero-ler" checked><span>📚 Quero ler</span></label>
+                        <label><input type="radio" name="status" value="lendo"><span>📖 Lendo</span></label>
+                        <label><input type="radio" name="status" value="lido"><span>❤️ Lido</span></label>
+                    </div>
+                </fieldset>
+
+                <div class="grade-campos">
+                    <div class="campo">
+                        <span class="rotulo" id="rotulo-nota">Nota</span>
+                        <div class="estrelas editavel" id="campo-nota" role="slider" tabindex="0" aria-labelledby="rotulo-nota" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"></div>
+                    </div>
+                    <div class="campo campo-favorito">
+                        <label class="alternar-favorito">
+                            <input type="checkbox" id="campo-favorito">
+                            <span class="coracao" aria-hidden="true"></span>
+                            <span>Favorito</span>
+                        </label>
+                    </div>
+                    <div class="campo">
+                        <label for="campo-genero">Gênero</label>
+                        <input type="text" id="campo-genero" maxlength="60" list="sugestoes-generos" autocomplete="off">
+                        <datalist id="sugestoes-generos"></datalist>
+                    </div>
+                    <div class="campo">
+                        <label for="campo-paginas">Páginas</label>
+                        <input type="number" id="campo-paginas" min="0" inputmode="numeric">
+                    </div>
+                    <div class="campo" id="bloco-pagina-atual">
+                        <label for="campo-pagina-atual">Página atual</label>
+                        <input type="number" id="campo-pagina-atual" min="0" inputmode="numeric">
+                    </div>
+                    <div class="campo" id="bloco-data-inicio">
+                        <label for="campo-data-inicio">Comecei em</label>
+                        <input type="date" id="campo-data-inicio">
+                    </div>
+                    <div class="campo" id="bloco-data-leitura">
+                        <label for="campo-data-leitura">Terminei em</label>
+                        <input type="date" id="campo-data-leitura">
+                    </div>
+                </div>
+
+                <details class="mais-detalhes">
+                    <summary>Mais detalhes <span>(editora, ISBN, sinopse…)</span></summary>
+                    <div class="grade-campos">
+                        <div class="campo">
+                            <label for="campo-editora">Editora</label>
+                            <input type="text" id="campo-editora" maxlength="150">
+                        </div>
+                        <div class="campo">
+                            <label for="campo-ano">Ano de publicação</label>
+                            <input type="number" id="campo-ano" min="0" max="3000" inputmode="numeric">
+                        </div>
+                        <div class="campo">
+                            <label for="campo-isbn">ISBN</label>
+                            <input type="text" id="campo-isbn" inputmode="numeric" placeholder="10 ou 13 dígitos">
+                        </div>
+                        <div class="campo campo-largo">
+                            <label for="campo-sinopse">Sinopse</label>
+                            <textarea id="campo-sinopse" maxlength="4000" rows="4"></textarea>
+                        </div>
+                    </div>
+                </details>
+
+                <div class="campo">
+                    <label for="campo-observacoes">Minhas impressões 💭</label>
+                    <textarea id="campo-observacoes" maxlength="4000" rows="3" placeholder="O que você sentiu, personagens favoritos, o que ficou na memória…"></textarea>
+                </div>
+            </div>
+
+            <footer class="modal-rodape">
+                <button type="button" class="botao fantasma" data-fechar>Cancelar</button>
+                <button type="submit" class="botao primario" id="btn-salvar">💗 Salvar</button>
+            </footer>
+        </form>
+    </div>
+</div>
+
+<!-- ═══════════ MODAL: DETALHES DO LIVRO ═══════════ -->
+<div id="modal-detalhe" class="modal oculto" role="dialog" aria-modal="true" aria-label="Detalhes do livro">
+    <div class="modal-caixa modal-grande" id="conteudo-detalhe"></div>
+</div>
+
+<!-- ═══════════ MODAL: PROGRESSO ═══════════ -->
+<div id="modal-progresso" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="titulo-progresso">
+    <div class="modal-caixa modal-pequena">
+        <header class="modal-cabeca">
+            <h2 id="titulo-progresso">Em que página você está?</h2>
+            <button class="botao-icone" type="button" data-fechar aria-label="Fechar">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+        </header>
+        <form id="form-progresso" class="modal-corpo">
+            <p class="progresso-livro" id="progresso-livro-titulo"></p>
+            <div class="progresso-entrada">
+                <button type="button" class="botao-icone contorno" data-passo="-10" aria-label="Menos 10 páginas">−10</button>
+                <input type="number" id="campo-progresso" min="0" inputmode="numeric" aria-label="Página atual">
+                <button type="button" class="botao-icone contorno" data-passo="10" aria-label="Mais 10 páginas">+10</button>
+            </div>
+            <input type="range" id="slider-progresso" min="0" aria-label="Página atual">
+            <p class="progresso-dica" id="progresso-dica"></p>
+            <div class="modal-rodape sem-borda">
+                <button type="button" class="botao secundario" id="btn-terminei">🎉 Terminei!</button>
+                <button type="submit" class="botao primario">Salvar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ═══════════ MODAL: LEITOR DE CÓDIGO DE BARRAS ═══════════ -->
+<div id="modal-scanner" class="modal oculto" role="dialog" aria-modal="true" aria-label="Ler código de barras">
+    <div class="modal-caixa modal-pequena scanner-caixa">
+        <header class="modal-cabeca">
+            <h2>Aponte para o código de barras</h2>
+            <button class="botao-icone" type="button" data-fechar aria-label="Fechar">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+        </header>
+        <div class="scanner-video">
+            <video id="video-scanner" playsinline muted></video>
+            <div class="scanner-mira"></div>
+        </div>
+        <p class="scanner-dica">Fica atrás do livro, perto do preço 📖</p>
+    </div>
+</div>
+
+<!-- ═══════════ MODAL: CONFIRMAÇÃO ═══════════ -->
+<div id="modal-confirmar" class="modal oculto" role="alertdialog" aria-modal="true" aria-labelledby="texto-confirmar">
+    <div class="modal-caixa modal-pequena confirmar-caixa">
+        <div class="confirmar-icone" aria-hidden="true">🥺</div>
+        <p id="texto-confirmar">Tem certeza?</p>
+        <div class="modal-rodape sem-borda">
+            <button type="button" class="botao fantasma" id="btn-confirmar-nao">Cancelar</button>
+            <button type="button" class="botao perigo" id="btn-confirmar-sim">Confirmar</button>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════ TELA DE AVISO (banco não configurado / link secreto) ═══════════ -->
+<div id="tela-aviso" class="tela-aviso oculto">
+    <div class="tela-aviso-caixa">
+        <img src="/icons/icon-192.png" alt="" width="88" height="88">
+        <h2 id="tela-aviso-titulo">Quase lá…</h2>
+        <p id="tela-aviso-texto"></p>
+        <form id="form-chave" class="oculto">
+            <input type="password" id="campo-chave" placeholder="Palavra secreta" autocomplete="current-password">
+            <button class="botao primario" type="submit">Entrar 💗</button>
+        </form>
+        <button class="botao secundario" type="button" id="btn-tentar-novamente">Tentar novamente</button>
+    </div>
+</div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<div id="coracoes" class="coracoes" aria-hidden="true"></div>
+
+<script src="/app.js" defer></script>
+</body>
+</html>
