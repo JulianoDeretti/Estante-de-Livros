@@ -138,6 +138,10 @@
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>
                         </button>
                     </div>
+                    <button type="button" class="botao-lombada" id="btn-scan-lombada">
+                        <span class="botao-lombada-icone" aria-hidden="true">▯</span>
+                        <span><strong>Escanear a lombada</strong><small>Tire uma foto da lombada e eu tento achar o livro ✨</small></span>
+                    </button>
                     <div id="resultados-online" class="resultados-online" aria-live="polite"></div>
                 </div>
 
@@ -145,8 +149,7 @@
                     <div class="form-capa">
                         <div class="form-capa-preview" id="preview-capa"></div>
                         <div class="form-capa-botoes">
-                            <label class="botao secundario pequeno" for="campo-capa-arquivo">📸 Foto</label>
-                            <input type="file" id="campo-capa-arquivo" accept="image/*" class="visualmente-oculto">
+                            <button type="button" class="botao secundario pequeno" id="btn-capa-foto">📸 Foto</button>
                             <button type="button" class="botao secundario pequeno" id="btn-capa-link">🔗 Link</button>
                             <button type="button" class="botao fantasma pequeno oculto" id="btn-capa-remover">Remover</button>
                         </div>
@@ -327,5 +330,6 @@
 <div id="coracoes" class="coracoes" aria-hidden="true"></div>
 
 <script src="/app.js" defer></script>
+<script src="/estante.js" defer></script>
 </body>
 </html>

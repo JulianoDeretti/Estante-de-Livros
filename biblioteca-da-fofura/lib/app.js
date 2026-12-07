@@ -5,7 +5,7 @@
 
 const express = require('express');
 const crypto = require('crypto');
-const { motor, erroConfiguracao, CONFIG_PADRAO } = require('./storage');
+const { motor, erroConfiguracao, CONFIG_PADRAO, TIPOS_FOTO } = require('./storage');
 
 const app = express();
 app.disable('x-powered-by');
@@ -82,6 +82,22 @@ function capaArquivoValida(valor) {
         && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(valor);
 }
 
+// Sessões de leitura cronometradas: { data, minutos, paginaDe, paginaAte }
+function sessoes(valor) {
+    if (!Array.isArray(valor)) return undefined;
+    const lista = [];
+    for (const s of valor.slice(-500)) {
+        if (!s || typeof s !== 'object') continue;
+        const d = data(s.data);
+        const minutos = inteiroOuNulo(s.minutos, 24 * 60);
+        if (!d || minutos === undefined || minutos === null) continue;
+        const de = inteiroOuNulo(s.paginaDe);
+        const ate = inteiroOuNulo(s.paginaAte);
+        lista.push({ data: d, minutos, paginaDe: de === undefined ? null : de, paginaAte: ate === undefined ? null : ate });
+    }
+    return lista;
+}
+
 function citacoes(valor) {
     if (!Array.isArray(valor)) return undefined;
     return valor
@@ -145,6 +161,14 @@ function montarLivro(corpo, existente = null) {
     } else if (!Array.isArray(r.citacoes)) {
         r.citacoes = [];
     }
+    if (tem('sessoes')) {
+        const s = sessoes(corpo.sessoes);
+        if (s === undefined) return { erro: 'Sessões de leitura inválidas' };
+        r.sessoes = s;
+    } else if (!Array.isArray(r.sessoes)) {
+        r.sessoes = [];
+    }
+    if (!r.fotos || typeof r.fotos !== 'object') r.fotos = {};
 
     // Regras automáticas e carinhosas de status
     if (r.status === 'lendo' && statusAnterior !== 'lendo' && !r.dataInicio) r.dataInicio = hoje();
@@ -177,7 +201,7 @@ function chaveCorreta(recebida) {
 }
 
 app.use('/api', (req, res, next) => {
-    const livre = req.path === '/status' || (req.method === 'GET' && req.path.startsWith('/capas/'));
+    const livre = req.path === '/status' || (req.method === 'GET' && (req.path.startsWith('/capas/') || req.path.startsWith('/fotos/')));
     if (livre || chaveCorreta(req.get('x-chave-acesso'))) return next();
     res.status(401).json({ erro: 'Este cantinho é secreto 💗 Abra pelo link especial.', chave: true });
 });
@@ -219,6 +243,18 @@ async function aplicarCapaArquivo(livro, corpo) {
     }
 }
 
+// Fotos extras enviadas junto com o livro novo: { fotosArquivo: { lombada: 'data:image/…' } }
+async function aplicarFotosArquivo(livro, corpo) {
+    const fotos = corpo.fotosArquivo;
+    if (!fotos || typeof fotos !== 'object') return;
+    for (const tipo of TIPOS_FOTO) {
+        if (!fotos[tipo]) continue;
+        if (!capaArquivoValida(fotos[tipo])) throw Object.assign(new Error('Foto inválida ou muito grande'), { status: 400 });
+        await motor.salvarFoto(livro.id, tipo, fotos[tipo]);
+        livro.fotos = { ...(livro.fotos || {}), [tipo]: `/api/fotos/${livro.id}/${tipo}?v=${Date.now().toString(36)}` };
+    }
+}
+
 app.post('/api/livros', assincrono(async (req, res) => {
     const { erro, livro } = montarLivro(req.body || {});
     if (erro) return res.status(400).json({ erro });
@@ -227,6 +263,7 @@ app.post('/api/livros', assincrono(async (req, res) => {
     livro.dataAdicao = new Date().toISOString();
     livro.dataAtualizacao = livro.dataAdicao;
     await aplicarCapaArquivo(livro, req.body);
+    await aplicarFotosArquivo(livro, req.body);
     await motor.salvarLivro(livro);
 
     res.status(201).json({ mensagem: '💕 Livro adicionado à sua biblioteca!', livro });
@@ -243,6 +280,7 @@ async function atualizar(req, res) {
     livro.id = id;
     livro.dataAtualizacao = new Date().toISOString();
     await aplicarCapaArquivo(livro, req.body);
+    await aplicarFotosArquivo(livro, req.body);
 
     // Se a capa própria foi trocada por um link ou removida, apaga a foto antiga
     const tinhaFoto = String(existente.capa || '').startsWith('/api/capas/');
@@ -292,6 +330,57 @@ app.put('/api/capas/:id', assincrono(async (req, res) => {
     await aplicarCapaArquivo(livro, req.body || {});
     await motor.salvarLivro(livro);
     res.json({ mensagem: 'Capa salva 📸', livro });
+}));
+
+// ──────────────────────────────────────
+// Fotos extras: lombada, contracapa, borda (das páginas), topo e base
+// ──────────────────────────────────────
+
+function tipoFoto(req, res) {
+    const tipo = String(req.params.tipo);
+    if (!TIPOS_FOTO.includes(tipo)) { res.status(404).json({ erro: 'Tipo de foto desconhecido' }); return null; }
+    return tipo;
+}
+
+app.get('/api/fotos/:id/:tipo', assincrono(async (req, res) => {
+    const tipo = tipoFoto(req, res);
+    if (!tipo) return;
+    const dataUrl = await motor.obterFoto(Number(req.params.id), tipo);
+    const m = dataUrl && dataUrl.match(/^data:(image\/[a-z]+);base64,(.+)$/);
+    if (!m) return res.status(404).json({ erro: 'Foto não encontrada' });
+    res.set('Content-Type', m[1]);
+    res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    res.send(Buffer.from(m[2], 'base64'));
+}));
+
+app.put('/api/fotos/:id/:tipo', assincrono(async (req, res) => {
+    const tipo = tipoFoto(req, res);
+    if (!tipo) return;
+    const id = Number(req.params.id);
+    const livro = await motor.obterLivro(id);
+    if (!livro) return res.status(404).json({ erro: 'Livro não encontrado' });
+    const imagem = (req.body || {}).imagem;
+    if (!capaArquivoValida(imagem)) return res.status(400).json({ erro: 'Foto inválida ou muito grande' });
+    await motor.salvarFoto(id, tipo, imagem);
+    livro.fotos = { ...(livro.fotos || {}), [tipo]: `/api/fotos/${id}/${tipo}?v=${Date.now().toString(36)}` };
+    livro.dataAtualizacao = new Date().toISOString();
+    await motor.salvarLivro(livro);
+    res.json({ mensagem: 'Foto salva 📸', livro });
+}));
+
+app.delete('/api/fotos/:id/:tipo', assincrono(async (req, res) => {
+    const tipo = tipoFoto(req, res);
+    if (!tipo) return;
+    const id = Number(req.params.id);
+    const livro = await motor.obterLivro(id);
+    if (!livro) return res.status(404).json({ erro: 'Livro não encontrado' });
+    await motor.removerFoto(id, tipo);
+    const fotos = { ...(livro.fotos || {}) };
+    delete fotos[tipo];
+    livro.fotos = fotos;
+    livro.dataAtualizacao = new Date().toISOString();
+    await motor.salvarLivro(livro);
+    res.json({ mensagem: 'Foto removida', livro });
 }));
 
 // ──────────────────────────────────────

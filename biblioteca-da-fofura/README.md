@@ -16,6 +16,10 @@ Uma biblioteca digital pessoal para guardar os livros lidos, os que estão sendo
 - **Estatísticas**: livros por mês, gêneros, autores mais lidos, notas e recordes.
 - **Modo noturno**, **instalação como app** (ícone na tela inicial) e **backup** para baixar e importar.
 - O botão "voltar" do celular fecha janelas, como num app de verdade.
+- **Estante com prateleiras** 📚: os livros aparecem de lombada, com altura e grossura de verdade (pelo número de páginas), enfeites e "N livros · X% lidos" no topo.
+- **Escanear a lombada** com a câmera: moldura guia, modo **Manual** ou **Auto** (tira a foto sozinho quando a imagem fica parada), lanterna, ajuste dos 4 cantos e prévia do livro em 3D. Depois ela tenta ler o título da lombada e busca o livro.
+- **Livro em 3D** que gira com o dedo, montado com as fotos de **capa, lombada, borda, contracapa, topo e base** (cada uma pode ser escaneada, escolhida da galeria ou removida; a capa também pode vir da internet).
+- **Sessões de leitura** com cronômetro (continua contando mesmo fechando a janela), página onde parou, tempo total e ritmo em páginas por hora.
 
 ---
 
