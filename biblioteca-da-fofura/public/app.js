@@ -29,7 +29,7 @@ const estado = {
     secao: 'inicio',
     autor: null,
     filtro: { status: 'todos', genero: 'todos', ordem: 'recentes', busca: '' },
-    visao: lerLocal('fofura-visao', 'grade'),
+    visao: lerLocal('fofura-visao', 'prateleira'),
     anoStats: new Date().getFullYear(),
     sugestaoId: null,
     ultimaSincronizacao: 0
@@ -121,6 +121,7 @@ const icones = {
     lapis: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/></svg>',
     grade: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
     lista: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>',
+    prateleira: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M3 11.5h18M5.5 11.5V4h2.5v7.5M10 11.5V5.5h2.5v6M14.6 11.6l1.7-6.8 2.4.6-1.7 6.8M5.5 20v-5.5H8V20M10.5 20v-6.5H13V20"/></svg>',
     voltar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
     dado: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01M12 12h.01"/></svg>'
 };
@@ -419,8 +420,8 @@ function iniciarCliquesLivros() {
         }
         const acao = e.target.closest('[data-acao]');
         if (acao) { executarAcao(acao.dataset.acao, acao); return; }
-        const card = e.target.closest('.livro[data-id], .linha-livro[data-id], .card-lendo[data-id]');
-        if (card && !e.target.closest('button:not(.livro)')) abrirDetalhe(Number(card.dataset.id));
+        const card = e.target.closest('.livro[data-id], .linha-livro[data-id], .card-lendo[data-id], .lombada-estante[data-id]');
+        if (card && !e.target.closest('button:not(.livro):not(.lombada-estante)')) abrirDetalhe(Number(card.dataset.id));
     });
     document.addEventListener('keydown', (e) => {
         if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.livro[data-id], .linha-livro[data-id], .card-lendo[data-id]')) {
@@ -721,6 +722,9 @@ function renderEstante() {
         conteudo = f.busca
             ? vazioHtml('🔍', 'Nada encontrado', `Nenhum livro com “${esc(f.busca)}”. Que tal adicionar?`, '<button type="button" class="botao secundario" data-acao="limpar-busca">Limpar busca</button>')
             : vazioHtml('💭', 'Nenhum livro aqui', 'Tente outro filtro ou adicione um livro novo.');
+    } else if (estado.visao === 'prateleira') {
+        const nomes = { todos: 'Minha estante', lendo: 'Lendo agora', 'quero-ler': 'Quero ler', lido: 'Já lidos', favoritos: 'Favoritos' };
+        conteudo = prateleiraHtml(lista, { titulo: f.genero !== 'todos' ? f.genero : nomes[f.status] || 'Minha estante' });
     } else if (estado.visao === 'lista') {
         conteudo = `<div class="lista-livros">${lista.map(linhaLivro).join('')}</div>`;
     } else {
@@ -737,6 +741,7 @@ function renderEstante() {
                 <span class="espaco"></span>
                 <span class="contagem">${plural(lista.length, 'livro', 'livros')}</span>
                 <div class="alternar-visao" role="group" aria-label="Modo de exibição">
+                    <button type="button" data-visao="prateleira" class="${estado.visao === 'prateleira' ? 'ativo' : ''}" aria-label="Prateleiras" aria-pressed="${estado.visao === 'prateleira'}">${icones.prateleira}</button>
                     <button type="button" data-visao="grade" class="${estado.visao === 'grade' ? 'ativo' : ''}" aria-label="Capas" aria-pressed="${estado.visao === 'grade'}">${icones.grade}</button>
                     <button type="button" data-visao="lista" class="${estado.visao === 'lista' ? 'ativo' : ''}" aria-label="Lista" aria-pressed="${estado.visao === 'lista'}">${icones.lista}</button>
                 </div>
@@ -748,6 +753,7 @@ function renderEstante() {
     $$('[data-visao]', el).forEach(b => b.addEventListener('click', () => { estado.visao = b.dataset.visao; gravarLocal('fofura-visao', estado.visao); renderEstante(); }));
     $('#filtro-genero', el)?.addEventListener('change', (e) => { f.genero = e.target.value; renderEstante(); });
     $('#filtro-ordem', el).addEventListener('change', (e) => { f.ordem = e.target.value; renderEstante(); });
+    if (estado.visao === 'prateleira') ligarPrateleira(el);
 }
 
 // Busca global
@@ -961,6 +967,25 @@ function renderEstatisticas() {
                     ${melhor ? `<div class="destaque-item" style="grid-column:1/-1"><small>Mais amado</small><strong>${esc(melhor.titulo)} ${estrelasHtml(melhor.nota)}</strong></div>` : ''}
                 </div>
             </div>
+            ${(() => {
+                const sessoes = livros.flatMap(l => (l.sessoes || []).map(x => ({ ...x, l })));
+                if (!sessoes.length) return '';
+                const doAno = sessoes.filter(x => anoDe(x.data) === ano);
+                const minAno = doAno.reduce((t, x) => t + x.minutos, 0);
+                const minTotal = sessoes.reduce((t, x) => t + x.minutos, 0);
+                const maiorSessao = [...sessoes].sort((a, b) => b.minutos - a.minutos)[0];
+                return `
+                    <div class="cartao painel">
+                        <h3>Tempo lendo ⏱️</h3>
+                        <p class="sub">Das sessões de leitura cronometradas</p>
+                        <div class="destaques" style="grid-template-columns:1fr 1fr">
+                            <div class="destaque-item"><small>Em ${ano}</small><strong>${formatarMinutos(minAno)}</strong></div>
+                            <div class="destaque-item"><small>Sessões em ${ano}</small><strong>${doAno.length}</strong></div>
+                            <div class="destaque-item"><small>Desde sempre</small><strong>${formatarMinutos(minTotal)}</strong></div>
+                            <div class="destaque-item"><small>Maior sessão</small><strong>${formatarMinutos(maiorSessao.minutos)} <span style="font-size:.8rem;color:var(--texto-2)">(${esc(maiorSessao.l.titulo)})</span></strong></div>
+                        </div>
+                    </div>`;
+            })()}
         </div>`;
 
     $$('[data-ano]', el).forEach(b => b.addEventListener('click', () => { estado.anoStats = Number(b.dataset.ano); renderEstatisticas(); }));
@@ -1091,6 +1116,13 @@ async function exportarBackup() {
                     if (r.ok) copia.capaArquivo = await blobParaDataUrl(await r.blob());
                 } catch { /* segue sem a foto */ }
             }
+            for (const [tipo, url] of Object.entries(l.fotos || {})) {
+                try {
+                    const r = await fetch(url);
+                    if (r.ok) (copia.fotosArquivo = copia.fotosArquivo || {})[tipo] = await blobParaDataUrl(await r.blob());
+                } catch { /* segue sem a foto */ }
+            }
+            delete copia.fotos;
             saida.push(copia);
         }
         const dados = { app: 'biblioteca-da-fofura', versao: 2, exportadoEm: new Date().toISOString(), config: estado.config, livros: saida };
@@ -1118,7 +1150,7 @@ async function importarBackup(arquivo) {
         let importados = 0;
         const mapa = {};
         for (let i = 0; i < livros.length; i += 150) {
-            const lote = livros.slice(i, i + 150).map(({ capaArquivo, ...resto }) => resto);
+            const lote = livros.slice(i, i + 150).map(({ capaArquivo, fotosArquivo, fotos, ...resto }) => resto);
             const r = await api('POST', '/importar', { livros: lote });
             importados += r.importados;
             Object.assign(mapa, r.mapa);
@@ -1126,6 +1158,11 @@ async function importarBackup(arquivo) {
         for (const l of livros) {
             if (l.capaArquivo && mapa[l.id]) {
                 try { await api('PUT', `/capas/${mapa[l.id]}`, { capaArquivo: l.capaArquivo }); } catch { /* segue */ }
+            }
+            if (l.fotosArquivo && mapa[l.id]) {
+                for (const [tipo, imagem] of Object.entries(l.fotosArquivo)) {
+                    try { await api('PUT', `/fotos/${mapa[l.id]}/${tipo}`, { imagem }); } catch { /* segue */ }
+                }
             }
         }
         if (dados.config && !estado.config.nome && !estado.config.recadinho) {
@@ -1175,7 +1212,7 @@ function renderDetalhe(l) {
             <button class="botao-icone detalhe-fechar" type="button" data-fechar aria-label="Fechar">${icones.fechar}</button>
             <div class="detalhe-heroi">
                 ${l.capa ? `<div class="detalhe-heroi-fundo" style="background-image:url('${esc(l.capa.replace(/'/g, '%27'))}')"></div>` : ''}
-                ${capaHtml(l)}
+                <div class="detalhe-livro3d">${livro3dHtml(l, { altura: 216 })}<small class="dica-girar">Arraste para girar ↻</small></div>
                 <div>
                     <h2>${esc(l.titulo)}</h2>
                     <a class="autor-link" href="#autores/${encodeURIComponent(l.autor)}" data-ir-autor>${esc(l.autor)}</a>
@@ -1191,6 +1228,12 @@ function renderDetalhe(l) {
                     <div class="segmentado" role="radiogroup" aria-label="Status">
                         ${Object.entries(STATUS).map(([v, s]) => `<label><input type="radio" name="detalhe-status" value="${v}" ${l.status === v ? 'checked' : ''}><span>${s.emoji} ${s.nome}</span></label>`).join('')}
                     </div>
+                    ${l.status !== 'lido' || sessaoAtual()?.id === l.id ? `<button class="botao primario botao-sessao" type="button" id="btn-det-sessao">${sessaoAtual()?.id === l.id ? '⏱️ Ver sessão em andamento' : '▶ Iniciar sessão de leitura'}</button>` : ''}
+                </div>
+
+                <div>
+                    <h4>Fotos do livro 📸</h4>
+                    ${slotsFotosHtml(l)}
                 </div>
 
                 ${l.status === 'lendo' ? `
@@ -1206,6 +1249,8 @@ function renderDetalhe(l) {
                 ${l.sinopse ? `<div><h4>Sinopse</h4><p class="texto-longo ${l.sinopse.length > 320 ? 'recolhido' : ''}" id="detalhe-sinopse">${esc(l.sinopse)}</p>${l.sinopse.length > 320 ? '<button class="link ver-mais" type="button" id="btn-ver-mais">Ler mais</button>' : ''}</div>` : ''}
 
                 ${l.observacoes ? `<div><h4>Minhas impressões</h4><p class="texto-longo">${esc(l.observacoes)}</p></div>` : ''}
+
+                ${resumoSessoesHtml(l)}
 
                 <div>
                     <h4>Trechos favoritos ✍️</h4>
@@ -1227,6 +1272,13 @@ function renderDetalhe(l) {
         </div>`;
 
     caixa.querySelector('.detalhe-rolagem').scrollTop = rolagem;
+
+    const livro3d = ligarLivro3d($('.livro3d', caixa));
+    $$('[data-slot]', caixa).forEach(b => b.addEventListener('click', () => {
+        livro3d?.girar(b.dataset.slot);
+        abrirOpcoesFoto(estado.livros.find(x => x.id === l.id) || l, b.dataset.slot);
+    }));
+    $('#btn-det-sessao', caixa)?.addEventListener('click', () => iniciarSessaoLeitura(l.id));
 
     ligarEstrelas($('#detalhe-estrelas'), l.nota || 0, async (v) => {
         $('#detalhe-nota-legenda').textContent = MENSAGENS_NOTA[Math.ceil(v)];
@@ -1389,6 +1441,7 @@ function iniciarProgresso() {
 
 let livroEditando = null;
 let capaForm = { url: null, arquivo: null };
+let fotosForm = {};
 let estrelasForm = null;
 
 function statusForm() { return $('input[name="status"]:checked').value; }
@@ -1400,10 +1453,29 @@ function atualizarCamposPorStatus() {
     $('#bloco-data-leitura').classList.toggle('oculto', s !== 'lido');
 }
 
+function dadosDoFormulario() {
+    return {
+        titulo: $('#campo-titulo').value.trim(),
+        autor: $('#campo-autor').value.trim(),
+        paginas: Number($('#campo-paginas').value) || null,
+        sinopse: $('#campo-sinopse').value.trim(),
+        capa: capaForm.arquivo || capaForm.url,
+        fotos: { ...(livroEditando?.fotos || {}), ...fotosForm }
+    };
+}
+
 function desenharPreviewCapa() {
     const titulo = $('#campo-titulo').value.trim() || 'Seu livro';
     const autor = $('#campo-autor').value.trim();
-    $('#preview-capa').innerHTML = capaHtml({ titulo, autor, capa: capaForm.arquivo || capaForm.url });
+    const preview = $('#preview-capa');
+    if (fotosForm.lombada) {
+        preview.classList.add('com-3d');
+        preview.innerHTML = livro3dHtml({ ...dadosDoFormulario(), titulo }, { altura: 150, classe: 'mini' });
+        ligarLivro3d($('.livro3d', preview));
+    } else {
+        preview.classList.remove('com-3d');
+        preview.innerHTML = capaHtml({ titulo, autor, capa: capaForm.arquivo || capaForm.url });
+    }
     $('#btn-capa-remover').classList.toggle('oculto', !(capaForm.arquivo || capaForm.url));
 }
 
@@ -1434,6 +1506,7 @@ function abrirFormulario(livro = null, { trocarDe = null } = {}) {
     $('#campo-sinopse').value = l.sinopse || '';
     $('#campo-observacoes').value = l.observacoes || '';
     capaForm = { url: l.capa || null, arquivo: null };
+    fotosForm = {};
     $('#campo-capa').value = l.capa && !l.capa.startsWith('/api/') ? l.capa : '';
     if (l.editora || l.ano || l.isbn || l.sinopse) $('.mais-detalhes').open = true;
 
@@ -1489,15 +1562,16 @@ function iniciarFormulario() {
     $('#campo-titulo').addEventListener('input', atrasar(desenharPreviewCapa, 200));
     $('#campo-autor').addEventListener('input', atrasar(desenharPreviewCapa, 200));
 
-    $('#campo-capa-arquivo').addEventListener('change', async (e) => {
-        const f = e.target.files[0];
-        e.target.value = '';
-        if (!f) return;
-        try {
-            capaForm.arquivo = await comprimirImagem(f);
-            desenharPreviewCapa();
-        } catch (err) { erroToast(err); }
+    $('#btn-capa-foto').addEventListener('click', async () => {
+        const origem = await escolherOpcao('Foto da capa', [
+            { valor: 'camera', texto: 'Escanear com a câmera', icone: '📷' },
+            { valor: 'galeria', texto: 'Escolher da galeria', icone: '🖼️' }
+        ]);
+        if (!origem) return;
+        const dataUrl = await capturarFoto({ tipo: 'capa', livro: dadosDoFormulario(), origem });
+        if (dataUrl) { capaForm.arquivo = dataUrl; desenharPreviewCapa(); }
     });
+    $('#btn-scan-lombada').addEventListener('click', escanearLombadaFormulario);
     $('#btn-capa-link').addEventListener('click', () => {
         $('#bloco-capa-url').classList.toggle('oculto');
         if (!$('#bloco-capa-url').classList.contains('oculto')) $('#campo-capa').focus();
@@ -1561,6 +1635,7 @@ async function salvarFormulario(e) {
     if (s === 'lendo' && !corpo.dataInicio) corpo.dataInicio = hojeISO();
     if (s === 'lido' && !corpo.dataLeitura) corpo.dataLeitura = hojeISO();
     if (capaForm.arquivo) corpo.capaArquivo = capaForm.arquivo;
+    if (Object.keys(fotosForm).length) corpo.fotosArquivo = { ...fotosForm };
 
     const btn = $('#btn-salvar');
     btn.disabled = true;
@@ -1580,6 +1655,34 @@ async function salvarFormulario(e) {
     }
     btn.disabled = false;
     btn.textContent = '💗 Salvar';
+}
+
+// ─── Escanear a lombada: foto → livro 3D → tenta ler o título ───
+
+async function escanearLombadaFormulario() {
+    const dataUrl = await capturarFoto({ tipo: 'lombada', livro: dadosDoFormulario() });
+    if (!dataUrl) return;
+    fotosForm.lombada = dataUrl;
+    desenharPreviewCapa();
+    if ($('#campo-titulo').value.trim()) { mostrarToast('Lombada guardada ▯✨'); return; }
+    const caixa = $('#resultados-online');
+    caixa.innerHTML = '<p class="resultados-msg carregando-pontos">Lendo o que está escrito na lombada</p>';
+    try {
+        const texto = await lerLombada(dataUrl);
+        if (!texto) {
+            caixa.innerHTML = '<p class="resultados-msg">Não consegui ler a lombada 🥲 Digite o título acima que eu acho o resto.</p>';
+            return;
+        }
+        $('#campo-busca-online').value = texto;
+        await buscarOnline(texto);
+        if (!resultadosOnline.length) {
+            // Às vezes o título sozinho funciona melhor
+            const curto = texto.split(' ').slice(0, 3).join(' ');
+            if (curto !== texto) { $('#campo-busca-online').value = curto; await buscarOnline(curto); }
+        }
+    } catch {
+        caixa.innerHTML = '<p class="resultados-msg">Não consegui ler a lombada agora 🥲 Digite o título acima.</p>';
+    }
 }
 
 // ─── Busca de livros na internet (Google Livros + Open Library) ───
@@ -1819,6 +1922,7 @@ async function carregarDados() {
     estado.carregado = true;
     estado.ultimaSincronizacao = Date.now();
     renderizar();
+    atualizarPilulaSessao();
 }
 
 // Ao voltar para o app (ex.: depois de usar no computador), busca as novidades
@@ -1861,6 +1965,7 @@ async function iniciar() {
     iniciarTelaAviso();
     iniciarConexao();
     iniciarTopo();
+    iniciarExtras();
 
     window.addEventListener('hashchange', aoMudarRota);
     aoMudarRota();

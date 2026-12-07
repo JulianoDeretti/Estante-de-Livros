@@ -1,11 +1,12 @@
 // Biblioteca da Fofura — service worker
 // Aumente a versão quando quiser forçar todos os aparelhos a limpar o cache antigo.
-const VERSAO = 'fofura-v2.0.0';
+const VERSAO = 'fofura-v3.0.0';
 const SHELL = [
     '/',
     '/index.html',
     '/style.css',
     '/app.js',
+    '/estante.js',
     '/manifest.json',
     '/icons/icon-192.png',
     '/icons/icon-512.png',
@@ -38,8 +39,8 @@ self.addEventListener('fetch', (e) => {
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) return; // capas externas, fontes etc.
 
-    // Fotos de capa: nunca mudam na mesma URL → cache primeiro.
-    if (url.pathname.startsWith('/api/capas/')) {
+    // Fotos de capa e do livro: nunca mudam na mesma URL → cache primeiro.
+    if (url.pathname.startsWith('/api/capas/') || url.pathname.startsWith('/api/fotos/')) {
         e.respondWith(
             caches.open(VERSAO + '-capas').then(async (cache) => {
                 const salvo = await cache.match(req);

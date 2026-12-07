@@ -12,6 +12,7 @@
 //   fofura:livros      → hash  { id: JSON do livro }
 //   fofura:seq         → contador de ids
 //   fofura:capa:<id>   → imagem da capa (data URL em base64)
+//   fofura:foto:<id>:<tipo> → lombada, contracapa, borda, topo e base
 //   fofura:config      → JSON com nome, meta anual e recadinho
 // ══════════════════════════════════════════════════════════════
 
@@ -24,6 +25,9 @@ const PREFIXO = process.env.FOFURA_PREFIXO || 'fofura:';
 
 const CONFIG_PADRAO = { nome: '', metaAnual: 12, recadinho: '' };
 
+// Fotos extras de cada livro (a capa continua no lugar de sempre)
+const TIPOS_FOTO = ['lombada', 'contracapa', 'borda', 'topo', 'base'];
+
 // ──────────────────────────────────────
 // Motor Redis (REST da Upstash, sem dependências)
 // ──────────────────────────────────────
@@ -32,7 +36,8 @@ function criarMotorRedis() {
         livros: PREFIXO + 'livros',
         seq: PREFIXO + 'seq',
         config: PREFIXO + 'config',
-        capa: (id) => PREFIXO + 'capa:' + id
+        capa: (id) => PREFIXO + 'capa:' + id,
+        foto: (id, tipo) => PREFIXO + 'foto:' + id + ':' + tipo
     };
 
     async function comando(...args) {
@@ -102,8 +107,20 @@ function criarMotorRedis() {
         async removerLivro(id) {
             await lote([
                 ['HDEL', K.livros, String(id)],
-                ['DEL', K.capa(id)]
+                ['DEL', K.capa(id), ...TIPOS_FOTO.map(t => K.foto(id, t))]
             ]);
+        },
+
+        async obterFoto(id, tipo) {
+            return await comando('GET', K.foto(id, tipo));
+        },
+
+        async salvarFoto(id, tipo, dataUrl) {
+            await comando('SET', K.foto(id, tipo), dataUrl);
+        },
+
+        async removerFoto(id, tipo) {
+            await comando('DEL', K.foto(id, tipo));
         },
 
         async obterCapa(id) {
@@ -142,13 +159,14 @@ function criarMotorArquivo() {
     // é sempre reaproveitado (inclusive o db.json do formato antigo).
     function ler() {
         if (!fs.existsSync(DB_PATH)) {
-            const inicial = { livros: [], capas: {}, config: {}, seq: 0 };
+            const inicial = { livros: [], capas: {}, fotos: {}, config: {}, seq: 0 };
             gravar(inicial);
             return inicial;
         }
         const db = JSON.parse(fs.readFileSync(DB_PATH, 'utf-8'));
         db.livros = Array.isArray(db.livros) ? db.livros : [];
         db.capas = db.capas && typeof db.capas === 'object' ? db.capas : {};
+        db.fotos = db.fotos && typeof db.fotos === 'object' ? db.fotos : {};
         db.config = db.config && typeof db.config === 'object' ? db.config : {};
         const maior = db.livros.reduce((m, l) => Math.max(m, Number(l.id) || 0), 0);
         db.seq = Math.max(Number(db.seq) || 0, maior);
@@ -186,8 +204,12 @@ function criarMotorArquivo() {
             const db = ler();
             db.livros = db.livros.filter(l => l.id !== Number(id));
             delete db.capas[id];
+            TIPOS_FOTO.forEach(t => delete db.fotos[id + ':' + t]);
             gravar(db);
         },
+        async obterFoto(id, tipo) { return ler().fotos[id + ':' + tipo] || null; },
+        async salvarFoto(id, tipo, dataUrl) { const db = ler(); db.fotos[id + ':' + tipo] = dataUrl; gravar(db); },
+        async removerFoto(id, tipo) { const db = ler(); delete db.fotos[id + ':' + tipo]; gravar(db); },
         async obterCapa(id) { return ler().capas[id] || null; },
         async salvarCapa(id, dataUrl) { const db = ler(); db.capas[id] = dataUrl; gravar(db); },
         async removerCapa(id) { const db = ler(); delete db.capas[id]; gravar(db); },
@@ -212,4 +234,4 @@ if (REDIS_URL && REDIS_TOKEN) {
     motor = criarMotorArquivo();
 }
 
-module.exports = { motor, erroConfiguracao, CONFIG_PADRAO };
+module.exports = { motor, erroConfiguracao, CONFIG_PADRAO, TIPOS_FOTO };
